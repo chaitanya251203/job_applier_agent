@@ -38,6 +38,10 @@ class Claude:
                 continue
             except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
                 raise LLMError("Claude didn't accept the API key. Check ANTHROPIC_API_KEY in .env.") from None
+            except TypeError as e:
+                if "authentication" not in str(e):
+                    raise
+                raise LLMError("There's no Claude API key yet. Put ANTHROPIC_API_KEY in .env.") from None
             except anthropic.NotFoundError:
                 raise LLMError("Claude doesn't know the model name in config.yaml.") from None
             except anthropic.RateLimitError:
