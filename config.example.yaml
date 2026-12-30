@@ -1,0 +1,41 @@
+# Copy this to config.yaml and change it. config.yaml is never committed.
+
+resume: resume.pdf          # .pdf, .docx or .txt, in this folder
+
+search:
+  titles: [Data Analyst, Business Analyst]   # every word of one of these must be in the job title
+  locations: [Bengaluru, Pune]
+  remote_ok: true
+  exclude_words: [intern, director]
+  min_salary: null           # yearly, only used when the job states its pay
+  salary_currency: INR
+  work_countries: [India]    # where you can work without sponsorship
+
+# Companies to follow. Use the name from their job page address:
+#   boards.greenhouse.io/NAME    jobs.lever.co/NAME    jobs.ashbyhq.com/NAME
+sources:
+  greenhouse: []
+  lever: []
+  ashby: []
+  adzuna_country: null       # "in" searches all of India, needs free keys in .env
+
+limits:
+  shortlist_score: 70        # 0 to 100
+  max_scored_per_run: 40
+  auto_prepare_per_run: 3    # best matches prepared without asking. 0 turns this off
+  max_submissions_per_day: 10
+
+search_times: ["08:10"]
+timezone: Asia/Kolkata
+
+# Your own answers to questions the model is never allowed to guess. The left side is words
+# from the question. Without one, the dashboard asks you each time.
+answers:
+  notice period: 30 days
+  # expected ctc: 12 LPA
+  # visa sponsorship: "No"
+  # relocate: "Yes"
+
+models:
+  fast: claude-haiku-5-5     # scoring
+  strong: claude-sonnet-5-6  # reading your resume, writing, reviewing, form answers
