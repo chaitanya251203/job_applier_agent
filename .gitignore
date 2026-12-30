@@ -1,0 +1,19 @@
+# personal stuff, never commit
+.env
+config.yaml
+data/
+demo-data/
+resume*.pdf
+resume*.docx
+resume*.txt
+*.pdf
+*.docx
+*.db
+*.db-*
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
