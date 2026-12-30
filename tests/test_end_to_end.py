@@ -1,9 +1,12 @@
 """The whole thing in a real browser: dashboard, coordinator, form filling and sending, against the
 pretend employer in practice.py. Skipped when Chromium isn't installed (playwright install chromium)."""
+import os
 import re
+import shutil
 import socket
 import threading
 import time
+from pathlib import Path
 
 import pytest
 import uvicorn
@@ -23,14 +26,22 @@ def browser():
     try:
         b()
     except NeedsUser as e:
+        if os.environ.get("NEED_BROWSER"):
+            raise
         pytest.skip(str(e))
     yield b
     b.close()
 
 
-@pytest.fixture(scope="module")
-def employer():
-    app = practice.site()
+def keep(name, path):
+    """Copies a picture or PDF out, when asked to, so a person can look at it."""
+    if folder := os.environ.get("PICTURES"):
+        Path(folder).mkdir(exist_ok=True)
+        shutil.copy(path, Path(folder) / f"{name}{Path(path).suffix}")
+
+
+def start(app):
+    """Runs a site on a free port. Returns its address and how to stop it."""
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
@@ -39,10 +50,19 @@ def employer():
     thread.start()
     while not server.started:
         time.sleep(0.02)
-    app.state.base = f"http://127.0.0.1:{port}"
+
+    def stop():
+        server.should_exit = True
+        thread.join(5)
+    return f"http://127.0.0.1:{port}", stop
+
+
+@pytest.fixture(scope="module")
+def employer():
+    app = practice.site()
+    app.state.base, stop = start(app)
     yield app.state
-    server.should_exit = True
-    thread.join(5)
+    stop()
 
 
 @pytest.fixture
@@ -113,7 +133,11 @@ def test_from_search_to_sent(world):
     assert "news" not in sent  # the site had ticked its newsletter, the user hadn't
     assert sent["resume"]["name"] == "Asha_Rao_resume.pdf" and sent["resume"]["bytes"] > 1000
     assert sent["cover"]["name"] == "Asha_Rao_cover_letter.pdf"
-    assert {"filled", "sent"} <= {k for k in ("filled", "sent") if world.web.get(f"/jobs/{i}/files/{k}").status_code == 200}
+    for k in ("filled", "sent"):
+        assert world.web.get(f"/jobs/{i}/files/{k}").status_code == 200
+        keep(f"form-{k}", world.c.cfg.data / "documents" / str(i) / f"{k}.png")
+    for k, path in row["form"]["files"].items():
+        keep(k, path)
 
 
 def test_human_check_goes_to_the_user(world):
@@ -153,3 +177,40 @@ def test_form_that_changed_after_approval_is_not_sent(world):
     row = world.press(row["id"], "prepare")  # "Try again" shows the new question
     assert row["status"] == "awaiting_approval"
     assert "Expected salary" in [f["label"] for f in row["form"]["fields"]]
+
+
+def test_the_dashboard_itself_in_the_browser(world, browser, tmp_path):
+    """Everything the user does, by clicking."""
+    i = world.id(1)
+    base, stop = start(create_app(world.c.cfg, world.db))
+    page = browser().new_page()
+
+    def click(words):
+        page.get_by_role("button", name=words, exact=True).first.click()
+        page.wait_for_load_state()
+
+    def picture(name):
+        page.screenshot(path=str(tmp_path / f"{name}.png"), full_page=True)
+        keep(name, tmp_path / f"{name}.png")
+
+    try:
+        page.goto(f"{base}/jobs/{i}")
+        click("Prepare application")
+        world.c.step()
+        page.goto(f"{base}/jobs/{i}")
+        picture("dashboard-job")
+        boxes = [f["label"] for f in world.db.get(i)["form"]["fields"]]
+        page.locator(f"input[name=a{boxes.index('I agree to the privacy policy')}]").set_checked(True)
+        page.locator(f"textarea[name=a{boxes.index('Why do you want to work here?')}]").fill("Because of the buses.")
+        click("Save answers")
+        click("Approve and send")
+        assert world.db.get(i)["status"] == "approved"
+        assert world.employer.received == []
+        world.c.step()
+        page.goto(base)
+        picture("dashboard-home")
+        assert "Submitted" in page.locator("main").inner_text()
+        assert world.employer.received[0]["why"] == "Because of the buses."
+    finally:
+        page.close()
+        stop()
