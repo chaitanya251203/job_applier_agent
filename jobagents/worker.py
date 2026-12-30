@@ -43,8 +43,10 @@ class Browser:
         try:
             self._browser = self._pw.chromium.launch(headless=self.headless)
         except Error as e:
-            if "install" in str(e):
+            if "Executable doesn't exist" in str(e):
                 raise NeedsUser("The browser isn't installed yet. Run: playwright install chromium") from None
+            if "missing dependencies" in str(e):
+                raise NeedsUser("The browser needs a few system parts. Run: playwright install-deps chromium") from None
             raise
         return self._browser
 

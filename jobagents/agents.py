@@ -29,6 +29,8 @@ def _job_text(job: Job) -> str:
 # ---------------------------------------------------------------- profile agent
 def read_resume(path: str | Path) -> str:
     path = Path(path)
+    if not path.is_file():
+        raise ValueError(f"Can't find your resume. I looked for {path}.")
     suffix = path.suffix.lower()
     if suffix == ".pdf":
         from pypdf import PdfReader

@@ -106,7 +106,10 @@ def create_app(cfg: Config, db: DB, wake: Callable[[], None] = lambda: None, pas
             "last_search": db.get_kv("last_search"), "refresh": searching or bool(groups["working"])})
 
     @app.get("/jobs/{job_id}")
-    def job(request: Request, job_id: int, error: str = "", status: int = 200):
+    def job(request: Request, job_id: int):
+        return show(request, job_id)
+
+    def show(request: Request, job_id: int, error: str = "", status: int = 200):
         row = job_or_404(job_id)
         form, p = row["form"] or {}, profile()
         answers = {a["key"]: a for a in form.get("answers", [])}
@@ -165,7 +168,7 @@ def create_app(cfg: Config, db: DB, wake: Callable[[], None] = lambda: None, pas
             else:
                 raise HTTPException(404, "No such button")
         except NotAllowed as e:
-            return job(request, job_id, error=str(e), status=409)
+            return show(request, job_id, error=str(e), status=409)
         wake()
         return RedirectResponse("/" if action in ("dismiss", "approve") else f"/jobs/{job_id}", 303)
 

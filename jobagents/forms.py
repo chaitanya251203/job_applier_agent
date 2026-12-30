@@ -151,7 +151,10 @@ class Form:
         return self
 
     def _go(self, url: str) -> None:
-        self.page.goto(url, wait_until="domcontentloaded", timeout=45000)
+        try:
+            self.page.goto(url, wait_until="domcontentloaded", timeout=45000)
+        except Exception:
+            raise NeedsUser("The employer's page didn't open. The job may be gone, or try again later.") from None
         self._arrived()
 
     def _arrived(self) -> None:

@@ -92,3 +92,9 @@ def test_open_to_others_needs_a_password(cfg, db):
     cfg.dashboard.host = "0.0.0.0"
     with pytest.raises(SystemExit):
         create_app(cfg, db)
+
+
+def test_a_link_cant_put_words_on_the_page(web, c, db):
+    i = ready(c, db)
+    r = web.get(f"/jobs/{i}?error=call+this+number&status=500")
+    assert r.status_code == 200 and "call this number" not in r.text
