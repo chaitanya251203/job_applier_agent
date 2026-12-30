@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% macro list(rows) %}
+<div class="card rows">
+{% for r in rows %}
+<a class="row" href="/jobs/{{ r.id }}"><span><b>{{ r.title }}</b><br><span class="soft">{{ r.company }}{% if r.job.location %}, {{ r.job.location }}{% endif %}</span></span>
+<span class="small"><span>{{ statuses[r.status][0] }}</span>{% if r.score is not none %}<br><span class="soft score">{{ r.score }}% match</span>{% endif %}</span></a>
+{% endfor %}
+</div>
+{% endmacro %}
+{% block body %}
+<h1>{% if groups.you %}{{ groups.you|length }} waiting for you{% else %}Nothing is waiting for you{% endif %}</h1>
+<div class="buttons">
+<form method="post" action="/search"><input type="hidden" name="token" value="{{ token }}">
+<button {% if searching %}disabled{% endif %}>{% if searching %}Searching…{% else %}Search now{% endif %}</button></form>
+<span class="soft small">{% if cfg.search_times %}Searches by itself at {{ cfg.search_times|join(", ") }} while this is running.{% endif %}
+{% if last_search %}Last search {{ last_search|when }}.{% endif %}</span></div>
+
+{% if groups.you %}<h2>Waiting for you</h2>{{ list(groups.you) }}{% endif %}
+{% if groups.working %}<h2>Being worked on</h2>{{ list(groups.working) }}
+<p class="soft small">At most {{ cfg.limits.max_submissions_per_day }} are sent a day. The rest go out the next day.</p>{% endif %}
+{% if groups.shortlist %}<h2>Shortlist</h2>{{ list(groups.shortlist) }}{% endif %}
+{% if groups.applied %}<h2>Applied</h2>{{ list(groups.applied) }}{% endif %}
+{% if not (groups.you or groups.working or groups.shortlist or groups.applied or groups.archive) %}
+<div class="card" style="margin-top:20px">No jobs yet. Press <b>Search now</b> to look through the companies in your config.yaml.</div>{% endif %}
+{% if groups.archive %}<h2></h2><details><summary>Low matches and closed ({{ groups.archive|length }})</summary>{{ list(groups.archive) }}</details>{% endif %}
+
+{% if events %}<h2>What happened lately</h2><div class="card small">
+{% for e in events %}<div><span class="soft">{{ e.at|when }}</span> {% if e.job_id %}<a href="/jobs/{{ e.job_id }}">{{ e.message }}</a>{% else %}{{ e.message }}{% endif %} <span class="soft">({{ e.agent }})</span></div>{% endfor %}
+</div>{% endif %}
+{% endblock %}

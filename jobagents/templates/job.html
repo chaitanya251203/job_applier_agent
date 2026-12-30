@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% macro press(action, words, main=False) %}<form method="post" action="/jobs/{{ row.id }}/{{ action }}"><input type="hidden" name="token" value="{{ token }}">
+{% if action == "approve" %}<input type="hidden" name="seen" value="{{ seen }}">{% endif %}<button {% if main %}class="main"{% endif %}>{{ words }}</button></form>{% endmacro %}
+{% block title %}{{ row.title }}, {{ row.company }}{% endblock %}
+{% block body %}
+<h1>{{ row.title }}</h1>
+<p class="soft">{{ row.company }}{% if job.location %}, {{ job.location }}{% endif %}{% if row.score is not none %} · <span class="score">{{ row.score }}% match</span>{% endif %} · {{ statuses[row.status][0] }}
+{% if job.url|link %} · <a href="{{ job.url|link }}" rel="noreferrer noopener" target="_blank">See the job post</a>{% endif %}</p>
+{% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+{% if row.note %}<div class="note">{{ row.note }}</div>{% endif %}
+{% if row.review and row.review.problems and not row.review.from_you %}<div class="note">What the reviewer couldn't back up:<ul>{% for p in row.review.problems %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+
+{% set s = row.status %}
+{% if s == "awaiting_approval" %}
+<div class="card">
+{% if missing %}<p><b>{{ missing|length }} question{{ "" if missing|length == 1 else "s" }} still need{{ "s" if missing|length == 1 else "" }} your answer</b> before this can be sent. Fill {{ "it" if missing|length == 1 else "them" }} in below and press Save answers.</p>
+{% else %}<p>If you approve, this resume, letter and these answers go to <b>{{ (form.url or job.apply_url)|host }}</b>. It can't be undone.</p>{% endif %}
+<div class="buttons">{% if not missing %}{{ press("approve", "Approve and send", True) }}{% endif %}{{ press("dismiss", "Dismiss") }}{{ press("sent", "I applied myself") }}</div>
+</div>
+{% elif s == "check_submission" %}
+<div class="card"><p>I won't send this again by myself. Was it sent?</p><div class="buttons">{{ press("sent", "Yes, it was sent", True) }}{{ press("not_sent", "No, it wasn't") }}</div></div>
+{% elif s == "needs_you" %}
+<div class="card"><div class="buttons">{% if (job.apply_url)|link %}<a class="button" href="{{ job.apply_url|link }}" rel="noreferrer noopener" target="_blank">Open the application page</a>{% endif %}{{ press("sent", "I applied myself") }}{{ press("prepare", "Try again") }}{{ press("dismiss", "Dismiss") }}</div></div>
+{% elif s in ("shortlisted", "low_match") %}
+<div class="buttons">{{ press("prepare", "Prepare application", True) }}{{ press("dismiss", "Dismiss") }}</div>
+{% elif s == "found" %}<div class="buttons">{{ press("dismiss", "Dismiss") }}</div>
+{% elif s == "approved" %}<div class="buttons">{{ press("take_back", "Take the approval back") }}</div>
+{% elif s == "submitted" %}<div class="buttons">{{ press("interview", "Got an interview") }}{{ press("offer", "Got an offer") }}{{ press("rejected", "Turned down") }}</div>
+{% elif s == "interview" %}<div class="buttons">{{ press("offer", "Got an offer") }}{{ press("rejected", "Turned down") }}</div>
+{% elif s == "dismissed" %}<div class="buttons">{{ press("restore", "Bring back") }}</div>
+{% endif %}
+
+{% if files %}<h2>Files</h2><p>{% for k in files %}<a href="/jobs/{{ row.id }}/files/{{ k }}" target="_blank">{{ {"resume": "Resume PDF", "cover_letter": "Cover letter PDF", "filled": "The form just before sending", "sent": "The page after sending"}[k] }}</a>{{ " · " if not loop.last }}{% endfor %}</p>{% endif %}
+
+{% if fields %}
+<h2>Answers on the form</h2>
+{% set edit = s == "awaiting_approval" %}
+<form class="card" method="post" action="/jobs/{{ row.id }}/answers"><input type="hidden" name="token" value="{{ token }}">
+{% for f, a in fields %}
+{% set empty = f.required and (not a.value or (f.kind == "checkbox" and a.value == "no")) and not (f.default and f.kind != "checkbox") %}
+<div class="field {{ "need" if empty }}">
+{% if f.kind == "checkbox" %}
+<label class="tick"><input type="checkbox" name="a{{ loop.index0 }}" value="yes" {% if a.value == "yes" %}checked{% endif %} {% if not edit %}disabled{% endif %}> <span>{{ f.label }}{{ " (required)" if f.required }}</span></label>
+{% else %}
+<label for="a{{ loop.index0 }}">{{ f.label or "A box with no name" }}{{ " (required)" if f.required }}</label>
+{% if f.kind == "file" %}<div>{{ {"resume": "Your resume PDF", "cover_letter": "Your cover letter PDF"}.get(a.value, "Nothing. This asks for a file I don't have.") }}</div>
+{% elif not edit %}<div class="text">{{ a.value or "Left empty" }}</div>
+{% elif f.options %}<select id="a{{ loop.index0 }}" name="a{{ loop.index0 }}"><option value="">No answer</option>{% for o in f.options %}<option {% if o == a.value %}selected{% endif %}>{{ o }}</option>{% endfor %}</select>
+{% elif f.kind == "textarea" %}<textarea id="a{{ loop.index0 }}" name="a{{ loop.index0 }}">
+{{ a.value }}</textarea>
+{% else %}<input type="text" id="a{{ loop.index0 }}" name="a{{ loop.index0 }}" value="{{ a.value }}">{% endif %}
+{% endif %}
+{% if a.value and sources[a.source] %}<div class="soft small">{{ sources[a.source] }}</div>
+{% elif not a.value and f.default and f.kind != "checkbox" %}<div class="soft small">The site fills in "{{ f.default }}" here.</div>{% endif %}
+</div>
+{% endfor %}
+{% if edit %}<button>Save answers</button>{% endif %}
+</form>
+{% endif %}
+
+{% if row.draft %}
+<h2>Cover letter</h2><div class="card text">{{ row.draft.cover_letter }}</div>
+{% if resume %}<h2>Resume for this job</h2><div class="card">
+<p>{{ resume.summary }}</p><p><b>Skills:</b> {{ resume.skills|join(", ") }}</p>
+{% for x in resume.experience %}<h3>{{ x.title }}, {{ x.company }} <span class="soft small">{{ x.start }} - {{ x.end }}</span></h3><ul>{% for b in x.bullets %}<li>{{ b }}</li>{% endfor %}</ul>{% endfor %}
+{% for x in resume.projects %}<h3>{{ x.name }}</h3><ul>{% for b in x.bullets %}<li>{{ b }}</li>{% endfor %}</ul>{% endfor %}
+</div>{% endif %}
+{% if s in ("awaiting_approval", "needs_you") %}
+<form class="card" method="post" action="/jobs/{{ row.id }}/prepare"><input type="hidden" name="token" value="{{ token }}">
+<label for="note"><b>Want something different?</b></label><p class="soft small">Say what to change. It's rewritten and checked against your resume again.</p>
+<textarea id="note" name="note" required></textarea><p></p><button>Rewrite</button></form>{% endif %}
+{% endif %}
+
+{% if row.match %}<h2>Why this score</h2><div class="card">
+{% if row.match.dealbreaker %}<p><b>Dealbreaker:</b> {{ row.match.dealbreaker }}</p>{% endif %}
+<ul>{% for r in row.match.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+{% if row.match.gaps %}<b>Gaps</b><ul>{% for g in row.match.gaps %}<li>{{ g }}</li>{% endfor %}</ul>{% endif %}</div>{% endif %}
+
+<h2>The job</h2><details class="card" {% if s in ("shortlisted", "low_match", "found") %}open{% endif %}><summary>Description</summary><div class="text">{{ job.description or "The feed had no description." }}</div></details>
+{% if events %}<h2>History</h2><div class="card small">{% for e in events %}<div><span class="soft">{{ e.at|when }}</span> {{ e.message }} <span class="soft">({{ e.agent }})</span></div>{% endfor %}</div>{% endif %}
+{% endblock %}
