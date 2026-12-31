@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Your profile{% endblock %}
+{% block body %}
+<h1>Your profile</h1>
+{% if not p %}<div class="card">Nothing here yet. It's read from your resume during the first search.</div>
+{% else %}
+<p class="soft">These are the facts every resume and letter is built from, so check them once. To fix one, edit <code>{{ path }}</code>. A new resume file replaces them.</p>
+<div class="card">
+<b>{{ p.full_name }}</b><br>{{ [p.email, p.phone, p.location, p.linkedin, p.github, p.website]|select|join(" · ") }}
+<h3>Summary</h3><p>{{ p.summary or "None" }}</p><h3>Skills</h3><p>{{ p.skills|join(", ") }}</p>
+{% for x in p.experience %}<h3>{{ x.title }}, {{ x.company }} <span class="soft small">{{ x.start }} - {{ x.end }}</span></h3><ul>{% for b in x.bullets %}<li>{{ b }}</li>{% endfor %}</ul>{% endfor %}
+{% for x in p.projects %}<h3>{{ x.name }}</h3><ul>{% for b in x.bullets %}<li>{{ b }}</li>{% endfor %}</ul>{% endfor %}
+{% if p.education %}<h3>Education</h3><ul>{% for x in p.education %}<li>{{ [x.degree, x.institution, x.year]|select|join(", ") }}</li>{% endfor %}</ul>{% endif %}
+{% if p.certifications %}<h3>Certifications</h3><ul>{% for c in p.certifications %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
+</div>{% endif %}
+{% endblock %}
